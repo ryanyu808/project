@@ -23,6 +23,16 @@ def estimate_cautions(summary):
                            'Passes count/estimate screens; CV uncomputed, stability not established'))
     return output
 COMPOSITION = ['injury_mechanism', 'diagnosis_code', 'diagnosis_label', 'diagnosis_weighted_ed_visits', 'diagnosis_pct']
+RECORD_OUTCOMES = {
+    0: 'No injury',
+    1: 'Treated/examined and released',
+    2: 'Treated and transferred',
+    4: 'Treated and admitted/hospitalized',
+    5: 'Held for observation',
+    6: 'Left without being seen',
+    8: 'Fatality including DOA / died in ER',
+    9: 'Unknown/not stated',
+}
 
 
 def build_view_data(filtered_df: pd.DataFrame, *, context: dict, diagnosis_lookup: pd.DataFrame) -> dict:
@@ -165,6 +175,36 @@ def render_diagnosis_stack(result, context):
 
 def render_summary_table(result, context):
     return result['mechanism_summary'].copy()
+
+
+def build_record_browser(frame: pd.DataFrame, *, diagnosis_lookup: pd.DataFrame) -> pd.DataFrame:
+    """Readable, row-level context without altering the selected visit population."""
+    required = ['CPSC_Case_Number', 'Age', 'Narrative_1', 'injury_mechanism', 'Diagnosis', 'Disposition', 'Weight']
+    if missing := set(required) - set(frame.columns):
+        raise ValueError(f'Record browser: missing columns: {sorted(missing)}')
+    lookup = normalize_lookup(diagnosis_lookup)
+    diagnoses = lookup.loc[lookup[LOOKUP[0]].eq('DIAG')]
+    labels = dict(zip(pd.to_numeric(diagnoses[LOOKUP[1]]).astype(int), diagnoses[LOOKUP[3]]))
+
+    def diagnosis_label(code):
+        if pd.isna(code):
+            return 'Missing diagnosis'
+        code = int(code)
+        label = labels.get(code)
+        if label is None:
+            return f'Unmapped diagnosis ({code})'
+        return label if str(label).startswith(f'{code} -') else f'{code} - {label}'
+
+    def outcome_label(code):
+        if pd.isna(code):
+            return 'Unknown/not stated'
+        return RECORD_OUTCOMES.get(int(code), 'Unknown/not stated')
+
+    records = frame[required].copy()
+    records['Primary diagnosis'] = records.Diagnosis.map(diagnosis_label)
+    records['ED outcome'] = records.Disposition.map(outcome_label)
+    return records[['CPSC_Case_Number', 'Age', 'Narrative_1', 'injury_mechanism',
+                    'Primary diagnosis', 'ED outcome', 'Disposition', 'Weight']]
 
 
 VIEW_REGISTRY = dict(headline=render_headline, mechanism_bar=render_mechanism_bar, severity_scatter=render_severity_scatter,

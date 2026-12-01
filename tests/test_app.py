@@ -169,10 +169,12 @@ def test_narrative_table_uses_friendly_display_labels():
     at = AppTest.from_function(fixture_app, default_timeout=20).run()
     table = next(d for d in at.dataframe if 'Narrative_1' in d.value.columns)
     columns = json.loads(table.proto.columns)
-    expected = {'CPSC_Case_Number': 'Case ID', 'Narrative_1': 'Injury narrative',
-                'injury_mechanism': 'Injury mechanism', 'Disposition': 'ED outcome code',
-                'Weight': 'Estimated ED visits represented'}
+    expected = {'CPSC_Case_Number': 'Case ID', 'Age': 'Patient age',
+                'Narrative_1': 'Injury narrative', 'injury_mechanism': 'Injury mechanism',
+                'Primary diagnosis': 'Primary diagnosis', 'ED outcome': 'ED outcome',
+                'Disposition': 'ED outcome code', 'Weight': 'Estimated ED visits represented'}
     assert {key: columns[key]['label'] for key in expected} == expected
-    assert all(columns[key]['label'] != key for key in expected)
+    original_fields = ['CPSC_Case_Number', 'Narrative_1', 'injury_mechanism', 'Disposition', 'Weight']
+    assert all(columns[key]['label'] != key for key in original_fields)
     assert table.value.columns.tolist() == list(expected)
     assert metrics(at) == ['120', '5', '41.7%']

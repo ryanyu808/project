@@ -36,6 +36,14 @@ def test_browse_blank_search_and_exact_membership_after_reset():
     assert any('not mechanism labels' in c.value for c in app.caption)
 
 
+def test_record_browser_shows_plain_language_context_for_each_selected_visit():
+    app = AppTest.from_function(fixture_app, default_timeout=20).run()
+    table = next(d.value for d in app.dataframe if 'Narrative_1' in d.value.columns)
+    assert {'Age', 'Primary diagnosis', 'ED outcome'}.issubset(table.columns)
+    assert table.loc[table.CPSC_Case_Number.eq('A'), 'Primary diagnosis'].item() == '57 - FRACTURE'
+    assert table.loc[table.CPSC_Case_Number.eq('A'), 'ED outcome'].item() == 'Treated and admitted/hospitalized'
+
+
 def test_scatter_cautions_use_baseline_when_selected_subset_empty():
     app=AppTest.from_function(fixture_app,default_timeout=20).run()
     app.multiselect[0].set_value(['Fall']).run()
